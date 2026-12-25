@@ -1,206 +1,182 @@
 document.getElementById('year').textContent = new Date().getFullYear();
 
+/* Menu */
 const navToggle = document.getElementById('nav-toggle');
 const siteNav = document.getElementById('site-nav');
 
-navToggle.addEventListener('click', () => {
-  const isOpen = siteNav.classList.toggle('open');
-  navToggle.setAttribute('aria-expanded', isOpen);
+const menuOpen = () => siteNav.classList.contains('open');
+
+function setMenu(open) {
+  siteNav.classList.toggle('open', open);
+  navToggle.setAttribute('aria-expanded', String(open));
+  onScroll();
+}
+
+navToggle.addEventListener('click', () => setMenu(!siteNav.classList.contains('open')));
+siteNav.addEventListener('click', (e) => { if (e.target.closest('a')) setMenu(false); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && siteNav.classList.contains('open')) {
+    setMenu(false);
+    navToggle.focus();
+  }
+});
+document.addEventListener('click', (e) => {
+  if (menuOpen() && !e.target.closest('.site-header')) setMenu(false);
 });
 
-// Set while a nav link's anchor jump is under way (plus a short buffer for
-// the smooth-scroll animation and any trailing trackpad momentum), so the
-// services deck below doesn't mistake that motion for a user trying to flip
-// through cards.
-let suppressDeckInput = false;
-let suppressDeckTimer = null;
-
-siteNav.querySelectorAll('.nav-link').forEach(link => {
-  link.addEventListener('click', () => {
-    siteNav.classList.remove('open');
-    navToggle.setAttribute('aria-expanded', 'false');
-    suppressDeckInput = true;
-    clearTimeout(suppressDeckTimer);
-    suppressDeckTimer = setTimeout(() => { suppressDeckInput = false; }, 1200);
-  });
-});
-
-const sections = document.querySelectorAll('main .section[id]');
-const navLinks = document.querySelectorAll('.nav-link');
-
-const observer = new IntersectionObserver((entries) => {
-  entries.forEach(entry => {
-    if (entry.isIntersecting) {
-      const id = entry.target.getAttribute('id');
-      navLinks.forEach(link => {
-        link.classList.toggle('active', link.getAttribute('href') === '#' + id);
-      });
-    }
+/* Current section in the nav */
+const navLinks = siteNav.querySelectorAll('.nav-link');
+const sectionObserver = new IntersectionObserver((entries) => {
+  entries.forEach((entry) => {
+    if (!entry.isIntersecting) return;
+    navLinks.forEach((link) => {
+      const current = link.getAttribute('href') === '#' + entry.target.id;
+      link.classList.toggle('active', current);
+      if (current) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    });
   });
 }, { rootMargin: '-45% 0px -50% 0px' });
+document.querySelectorAll('main > section[id]').forEach((s) => sectionObserver.observe(s));
 
-sections.forEach(section => observer.observe(section));
+/* The running line: one path that loops, drifts and swells where it pushes.
+   It crosses the foot of the hero picture. */ 
+window.runningLine = (k, { x, y, W, H, bend, step, seed, wide = 1 }) => {
+  const turns = W / H * 2.6, n = 2600;
+  k.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const s = (i / n) * Math.PI * 2 * turns;
+    const a = bend * Math.sin(s) + 0.1 * Math.sin(s * 0.31 + seed);
+    const nx = x + Math.cos(a) * step, ny = y + Math.sin(a) * step;
+    k.lineWidth = H * wide * (0.0028 + 0.0095 * Math.pow(0.5 + 0.5 * Math.sin(s * 0.5 + seed * 2), 5));
+    k.beginPath(); k.moveTo(x, y); k.lineTo(nx, ny); k.stroke();
+    x = nx; y = ny;
+  }
+};
 
-const header = document.querySelector('.site-header');
-
-window.addEventListener('scroll', () => {
-  header.classList.toggle('scrolled', window.scrollY > 12);
-}, { passive: true });
-
-const revealObserver = new IntersectionObserver((entries) => {
-  entries.forEach(entry => {
-    if (entry.isIntersecting) {
-      entry.target.classList.add('visible');
-      revealObserver.unobserve(entry.target);
+/* Two still lines trade sides down the services strip */
+function drawLines(c) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = Math.round(c.clientWidth * dpr), H = Math.round(c.clientHeight * dpr);
+  if (!W || (c.width === W && c.height === H)) return;
+  c.width = W; c.height = H;
+  const k = c.getContext('2d');
+  c.dataset.ink.split(' ').forEach((ink, i) => {
+    k.strokeStyle = ink;
+    const amp = W * 0.27, n = Math.ceil(H / 4), at = (j) => {
+      const v = j / n * H, s = v / W * 1.25 + i * 2.2;
+      return [W / 2 + amp * Math.sin(s) * (0.86 + 0.14 * Math.sin(s * 0.37)), v, s];
+    };
+    k.lineCap = 'round';
+    for (let j = 0; j < n; j++) {
+      const [x0, y0, s] = at(j), [x1, y1] = at(j + 1);
+      k.lineWidth = W * (0.016 + 0.05 * Math.pow(0.5 + 0.5 * Math.sin(s * 0.5 + i * 2 + 1), 4));
+      k.beginPath(); k.moveTo(x0, y0); k.lineTo(x1, y1); k.stroke();
     }
   });
-}, { threshold: 0.15, rootMargin: '0px 0px -8% 0px' });
-
-document.querySelectorAll('.reveal').forEach(el => revealObserver.observe(el));
-
-// Services deck: sticky-pinned for a deterministic anchor point (it locks at
-// the same offset the #services anchor link lands on, see --header-h).
-// Scroll is only intercepted for the FIRST pass through the five cards, so
-// the visitor sees the whole deck once without accidentally scrolling past
-// it. The instant that first forward pass finishes (reaching the last card
-// and trying to continue), the lock releases permanently for the rest of
-// the page's life, the deck stops touching wheel/touch input entirely, and
-// the page scrolls normally from then on. After that, the only way to
-// revisit an earlier card is the Prev/Next buttons, which always work
-// regardless of lock state.
-const stage = document.getElementById('services-stage');
-const accordion = document.getElementById('accordion');
-
-if (stage && accordion) {
-  const panels = Array.from(accordion.querySelectorAll('.acc-panel'));
-  const prevBtn = document.getElementById('acc-prev');
-  const nextBtn = document.getElementById('acc-next');
-  const counterEl = document.getElementById('acc-counter');
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // Longer than the CSS flip transition so a fast scroll fling can't queue
-  // up several flips at once, each flip gets its own full cooldown.
-  const COOLDOWN_MS = reduceMotion ? 0 : 950;
-  let current = 0;
-  let cooling = false;
-  let cooldownTimer = null;
-  let lockReleased = false;
-
-  function render() {
-    panels.forEach((panel, i) => {
-      const slot = i - current;
-      panel.classList.toggle('is-open', slot === 0);
-      panel.dataset.slot = slot < 0 ? 'passed' : String(Math.min(slot, 4));
-    });
-    if (counterEl) {
-      counterEl.textContent = String(current + 1).padStart(2, '0') + ' / ' + String(panels.length).padStart(2, '0');
-    }
-    if (prevBtn) prevBtn.disabled = current === 0;
-    if (nextBtn) nextBtn.disabled = current === panels.length - 1;
-  }
-
-  function goTo(index) {
-    if (cooling) return;
-    const clamped = Math.max(0, Math.min(panels.length - 1, index));
-    if (clamped === current) return;
-    current = clamped;
-    render();
-    cooling = true;
-    clearTimeout(cooldownTimer);
-    cooldownTimer = setTimeout(() => { cooling = false; }, COOLDOWN_MS);
-  }
-
-  function syncHeaderOffset() {
-    const header = document.querySelector('.site-header');
-    if (header) {
-      document.documentElement.style.setProperty('--header-h', header.offsetHeight + 'px');
-    }
-  }
-
-  // The stack of cards shares one fixed height so they can overlay each
-  // other absolutely, but that height should match whatever the longest
-  // card actually needs, not a guessed number that leaves blank space
-  // under the shorter ones. Measure each panel's natural content height
-  // (briefly taking it out of absolute positioning to let it size to
-  // content) and use the tallest.
-  function syncCardHeight() {
-    let maxH = 0;
-    panels.forEach(panel => {
-      panel.style.position = 'static';
-      panel.style.height = 'auto';
-      const h = panel.offsetHeight;
-      panel.style.position = '';
-      panel.style.height = '';
-      if (h > maxH) maxH = h;
-    });
-    if (maxH > 0) {
-      document.documentElement.style.setProperty('--acc-h', maxH + 'px');
-    }
-  }
-
-  render();
-  syncHeaderOffset();
-  syncCardHeight();
-  window.addEventListener('resize', syncHeaderOffset);
-  window.addEventListener('resize', syncCardHeight);
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(syncCardHeight);
-  }
-
-  if (prevBtn) prevBtn.addEventListener('click', () => goTo(current - 1));
-  if (nextBtn) nextBtn.addEventListener('click', () => goTo(current + 1));
-
-  stage.addEventListener('wheel', (e) => {
-    if (lockReleased || suppressDeckInput) return;
-    if (cooling) { e.preventDefault(); return; }
-    const goingNext = e.deltaY > 0;
-    if (goingNext && current < panels.length - 1) {
-      e.preventDefault();
-      goTo(current + 1);
-    } else if (!goingNext && current > 0) {
-      e.preventDefault();
-      goTo(current - 1);
-    } else if (goingNext && current === panels.length - 1) {
-      // First full pass just finished: release the lock for good and let
-      // this scroll (and every one after it) move the page as normal.
-      lockReleased = true;
-    }
-  }, { passive: false });
-
-  let touchStartY = null;
-  let touchAction = null; // 'next' | 'prev' | 'pass'
-
-  stage.addEventListener('touchstart', (e) => {
-    touchStartY = e.touches[0].clientY;
-    touchAction = null;
-  }, { passive: true });
-
-  stage.addEventListener('touchmove', (e) => {
-    if (touchStartY === null) return;
-    if (lockReleased || suppressDeckInput) return;
-    if (cooling) { e.preventDefault(); return; }
-    const dy = touchStartY - e.touches[0].clientY;
-    if (touchAction === null && Math.abs(dy) > 6) {
-      const goingNext = dy > 0;
-      if (goingNext && current < panels.length - 1) touchAction = 'next';
-      else if (!goingNext && current > 0) touchAction = 'prev';
-      else {
-        touchAction = 'pass';
-        if (goingNext && current === panels.length - 1) lockReleased = true;
-      }
-    }
-    if (touchAction === 'next' || touchAction === 'prev') e.preventDefault();
-  }, { passive: false });
-
-  stage.addEventListener('touchend', (e) => {
-    if (touchStartY === null) return;
-    if (!lockReleased && !suppressDeckInput) {
-      const dy = touchStartY - (e.changedTouches[0] ? e.changedTouches[0].clientY : touchStartY);
-      if (Math.abs(dy) > 28) {
-        if (dy > 0 && current < panels.length - 1) goTo(current + 1);
-        else if (dy < 0 && current > 0) goTo(current - 1);
-      }
-    }
-    touchStartY = null;
-    touchAction = null;
-  }, { passive: true });
 }
+const lineCanvases = document.querySelectorAll('canvas[data-lines]');
+const lineWatch = new ResizeObserver((list) => list.forEach((e) => drawLines(e.target)));
+lineCanvases.forEach((c) => lineWatch.observe(c));
+
+/* The lap: a flat four-lane track with three running lines going round it */
+const lapCanvas = document.getElementById('lap');
+const lapCtx = lapCanvas.getContext('2d');
+const STRAIGHT = 84;
+const LANE = 6.4;
+const INNER = 22;
+const laneRadius = (lane) => INNER + LANE * (lane - 0.5);
+const RUNNERS = [
+  { r: laneRadius(4), pace: 15, at: 170, trail: 96, ink: '#FFFFFF' },
+  { r: laneRadius(2), pace: 17, at: 78, trail: 116, ink: '#8FB4FF' },
+  { r: laneRadius(1), pace: 19, at: 12, trail: 150, ink: '#FF6A3D' },
+];
+
+function trackPoint(s, r, off = 0) {
+  const bend = Math.PI * r;
+  const lap = 2 * (STRAIGHT + bend);
+  let d = ((s % lap) + lap) % lap;
+  const half = d >= lap / 2 ? -1 : 1;
+  d %= lap / 2;
+  if (d < STRAIGHT) return [half * (d - STRAIGHT / 2), half * (r + off)];
+  const a = (d - STRAIGHT) / r;
+  return [half * (STRAIGHT / 2 + (r + off) * Math.sin(a)), half * (r + off) * Math.cos(a)];
+}
+
+function drawRunners(time) {
+  const w = lapCanvas.clientWidth;
+  const h = lapCanvas.clientHeight;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (lapCanvas.width !== Math.round(w * dpr)) {
+    lapCanvas.width = Math.round(w * dpr);
+    lapCanvas.height = Math.round(h * dpr);
+  }
+  const k = (h * dpr) / 100;
+  const loop = (r) => { lapCtx.beginPath(); lapCtx.roundRect(-STRAIGHT / 2 - r, -r, STRAIGHT + 2 * r, 2 * r, r); };
+  lapCtx.setTransform(k, 0, 0, k, lapCanvas.width / 2, lapCanvas.height / 2);
+  lapCtx.clearRect(-120, -61, 240, 122);
+  lapCtx.lineCap = 'round';
+  lapCtx.strokeStyle = '#0D0D0D';
+  lapCtx.lineWidth = LANE * 4;
+  loop(INNER + LANE * 2); lapCtx.stroke();
+  lapCtx.strokeStyle = 'rgb(255 255 255 / .34)';
+  lapCtx.lineWidth = 0.22;
+  [1, 2, 3].forEach((n) => { loop(INNER + LANE * n); lapCtx.stroke(); });
+
+  RUNNERS.forEach(({ r, pace, at, trail, ink }, i) => {
+    // A stride that surges and settles rather than a constant crawl
+    const head = at + pace * time + 5 * Math.sin(time * 0.55 + i * 2);
+    // One smooth tapered shape: hair-thin at the tail, still fine at the head
+    const steps = 120;
+    const wide = 1.05;
+    const side = (sign) => Array.from({ length: steps + 1 }, (_, n) =>
+      trackPoint(head - (trail * n) / steps, r, sign * (wide / 2) * (1 - n / steps)));
+    lapCtx.fillStyle = ink;
+    lapCtx.beginPath();
+    [...side(1), ...side(-1).reverse()].forEach(([x, y]) => lapCtx.lineTo(x, y));
+    lapCtx.fill();
+    const [x, y] = trackPoint(head, r);
+    lapCtx.beginPath(); lapCtx.arc(x, y, wide / 2, 0, 7); lapCtx.fill();
+  });
+}
+
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let lapTime = 0;
+let lapLast = null;
+let lapFrame = 0;
+function runLap(now) {
+  // Cap the step so returning to the tab never makes the runners jump
+  lapTime += lapLast === null ? 0 : Math.min(0.05, (now - lapLast) / 1000);
+  lapLast = now;
+  drawRunners(lapTime);
+  lapFrame = requestAnimationFrame(runLap);
+}
+let lapVisible = false;
+function updateRunners() {
+  cancelAnimationFrame(lapFrame);
+  lapLast = null;
+  if (lapVisible && !reduceMotion.matches) lapFrame = requestAnimationFrame(runLap);
+  else drawRunners(lapTime);
+}
+new IntersectionObserver(([entry]) => {
+  lapVisible = entry.isIntersecting;
+  updateRunners();
+}).observe(lapCanvas);
+reduceMotion.addEventListener('change', updateRunners);
+window.addEventListener('resize', () => drawRunners(lapTime));
+
+/* One scroll handler, one frame, no scroll interception. */
+const header = document.querySelector('.site-header');
+let queued = false;
+function onScroll() {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => {
+    queued = false;
+    header.classList.toggle('solid', menuOpen() || window.scrollY > 24);
+  });
+}
+window.addEventListener('scroll', onScroll, { passive: true });
+
+window.addEventListener('resize', onScroll);
+onScroll();
