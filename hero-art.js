@@ -7,8 +7,8 @@
   const src = (id, w) => `assets/photos/${id}-${w}.jpg`;
   // photo id, 0 mirrors it, width to fetch on phone and laptop, then per shape: [point on photo, where it sits on screen, photo height in screens]
   const SCENES = {
-    hero: { id: 'hero', flip: 1, px: [1100, 1800], wide: [[.475, .52], [.50, .52], 2.15], tall: [[.475, .50], [.50, .40], 1.12] },
-    crowd: { id: 'crowd', flip: 1, px: [1600, 2200], wide: [[.50, .50], [.50, .36], 1.42], tall: [[.46, .48], [.50, .36], 1.25] },
+    hero: { id: 'hero', flip: 1, fade: [.5, .38], px: [1100, 1800], wide: [[.475, .52], [.50, .52], 2.15], tall: [[.475, .50], [.50, .40], 1.12] },
+    crowd: { id: 'crowd', flip: 1, fade: [.5, .55], px: [1600, 2200], wide: [[.50, .50], [.50, .36], 1.42], tall: [[.46, .48], [.50, .36], 1.25] },
   };
   const FRAG = `#version 300 es
 precision highp float;out vec4 o;uniform sampler2D A,T,D,C;uniform vec2 R,F,S,aA;uniform float X,H,mode,crowd,smear,dpr,cell;
@@ -28,7 +28,7 @@ void main(){vec2 q=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);
  vec2 g=q/(1.5*dpr);v+=(vn(g)*.6+h1(floor(q/dpr))*.4-.5)*.17;
  vec3 c=vec3(v)*vec3(1.,.995,.98);
  c=mix(c,vec3(1.,.416,.239),t.g*.94);c=mix(c,vec3(.561,.706,1.),t.b*.94);
- c=mix(c,vec3(1),smoothstep(.46,.54,t.r));
+ c=mix(c,vec3(1),t.r);
  o=vec4(clamp(c,0.,1.),1);}`;
 
   const cv = document.createElement('canvas');
@@ -76,39 +76,38 @@ void main(){vec2 q=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);
   })());
 
   /* Drawn over the picture. red: the word, green and blue: the hero's running lines,
-     alpha: how far to darken the picture behind text marked data-calm */
-  function overlay(box, name, W, H, d) {
+     alpha: how far to darken the picture. No canvas filter or letterSpacing here: Safari has neither */
+  function overlay(box, name, sc, W, H, d) {
     const c = document.createElement('canvas');
     const k = c.getContext('2d', { willReadFrequently: true });
     c.width = W; c.height = H;
     const out = k.createImageData(W, H);
     const at = box.getBoundingClientRect();
     const lay = (ch, fn) => {
-      k.reset(); k.fillStyle = '#000'; k.fillRect(0, 0, W, H);
+      c.width = W; k.fillStyle = '#000'; k.fillRect(0, 0, W, H);
       k.fillStyle = k.strokeStyle = '#fff'; fn();
       const x = k.getImageData(0, 0, W, H).data;
       for (let i = 0; i < x.length; i += 4) out.data[i + ch] = x[i];
     };
     const word = box.parentElement.querySelector('.wordmark');
     if (word) lay(0, () => {
-      const r = word.getBoundingClientRect(), size = parseFloat(getComputedStyle(word).fontSize) * d;
-      k.filter = `blur(${size * .022}px)`;
-      k.font = `800 ${size}px Unbounded`;
-      k.letterSpacing = `${-size * .072}px`;
-      k.textAlign = 'center'; k.textBaseline = 'middle';
-      k.setTransform(1, 0, -.27, 1.04, (r.x + r.width / 2 - at.x) * d + size * .04, (r.y + r.height / 2 - at.y) * d);
-      k.fillText('LONGRUN', 0, 0);
+      const r = word.getBoundingClientRect(), s = r.height * d / word.viewBox.baseVal.height;
+      k.setTransform(s, 0, 0, s, (r.x - at.x) * d, (r.y - at.y) * d);
+      k.fill(new Path2D(word.querySelector('path').getAttribute('d')));
     });
     const z = H > W ? .55 : 1, y = .915;
     if (name === 'hero') [[1, -.04, y - .04, 1.55, .0030], [2, -.10, y + .03, 1.38, .0033]].forEach(([ch, x0, y0, bend, len]) =>
       lay(ch, () => window.runningLine(k, { x: x0 * W, y: y0 * H, W, H, bend, step: H * len * z, seed: ch, wide: 1 })));
+    /* One long fade that starts out of sight above the text and holds to the bottom edge */
     lay(3, () => {
-      k.filter = `blur(${46 * d}px)`;
-      box.parentElement.querySelectorAll('[data-calm]').forEach((e) => {
-        const r = e.getBoundingClientRect(), v = Math.round(255 * e.dataset.calm), m = 30;
-        k.fillStyle = `rgb(${v},${v},${v})`;
-        k.fillRect((r.x - at.x - m) * d, (r.y - at.y - m) * d, (r.width + 2 * m) * d, (r.height + 2 * m) * d);
-      });
+      const text = box.parentElement.querySelector('h1, h2').getBoundingClientRect();
+      const end = (text.y - at.y) * d, start = end - H * .34, deep = sc.fade[+(H > W)];
+      const g = k.createLinearGradient(0, start, 0, end);
+      for (let i = 0; i <= 8; i++) {
+        const t = i / 8, v = Math.round(255 * deep * t * t * (3 - 2 * t));
+        g.addColorStop(t, `rgb(${v},${v},${v})`);
+      }
+      k.fillStyle = g; k.fillRect(0, 0, W, H);
     });
     return out;
   }
@@ -118,11 +117,11 @@ void main(){vec2 q=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);
   async function render(box) {
     const name = box.dataset.scene, sc = SCENES[name];
     if (!gl) init();
-    await Promise.all([document.fonts.load('800 80px Unbounded', 'LONGRUN'), document.fonts.ready]);
+    await Promise.all([document.fonts.load('700 40px Unbounded'), document.fonts.ready]);
     const P = await photo(sc.id, innerWidth < 700 ? sc.px[0] : sc.px[1]);
     const w = box.clientWidth, h = box.clientHeight;
     const d = Math.min(Math.max(devicePixelRatio || 1, 1.5), 2, 2400 / w), W = Math.round(w * d), H = Math.round(h * d);
-    const L = h > w ? sc.tall : sc.wide, ov = overlay(box, name, W, H, d);
+    const L = h > w ? sc.tall : sc.wide, ov = overlay(box, name, sc, W, H, d);
     cancelAnimationFrame(raf); raf = 0; live = null;
     cv.width = W; cv.height = H; gl.viewport(0, 0, W, H);
     bind(0, P.t); bind(1, texT);

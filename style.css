@@ -189,11 +189,11 @@ a { color: inherit; }
 /* The word is drawn into the picture so the cursor can move it; this holds its
    place, and shows if the picture cannot be drawn */
 .wordmark {
+  display: block;
+  flex: none;
   align-self: center;
-  font: 800 min(14.8vw, 13.5rem, 30vh)/1 var(--display);
-  letter-spacing: -.072em;
-  transform: skewX(-15deg);
-  white-space: nowrap;
+  height: min(14.8vw, 13.5rem, 30vh);
+  width: auto;
 }
 .drawn .wordmark { visibility: hidden; }
 .hero-copy {
@@ -359,7 +359,7 @@ a { color: inherit; }
   :root { --frame: 10px; --header-h: 72px; --footer-h: 112px; }
   .hero { height: max(620px, 100svh); }
   .hero-inner { padding-bottom: 40px; }
-  .wordmark { font-size: 14.4vw; }
+  .wordmark { height: 14.4vw; }
   .logo svg { height: 38px; }
   .logo .logo-name { height: 36px; }
   .lanes-wrap { --lane: 76px; --gap: 22px; }
