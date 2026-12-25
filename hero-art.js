@@ -8,7 +8,7 @@
   // photo id, 0 mirrors it, width to fetch on phone and laptop, then per shape: [point on photo, where it sits on screen, photo height in screens]
   const SCENES = {
     hero: { id: 'hero', flip: 1, fade: [.5, .38], px: [1100, 1800], wide: [[.475, .52], [.50, .52], 2.15], tall: [[.475, .50], [.50, .40], 1.12] },
-    crowd: { id: 'crowd', flip: 1, fade: [.5, .55], px: [1600, 2200], wide: [[.50, .50], [.50, .36], 1.42], tall: [[.46, .48], [.50, .36], 1.25] },
+    crowd: { id: 'crowd', flip: 1, fade: [.74, .74], px: [1600, 2200], wide: [[.50, .50], [.50, .36], 1.42], tall: [[.46, .48], [.50, .36], 1.25] },
   };
   const FRAG = `#version 300 es
 precision highp float;out vec4 o;uniform sampler2D A,T,D,C;uniform vec2 R,F,S,aA;uniform float X,H,mode,crowd,smear,dpr,cell;
