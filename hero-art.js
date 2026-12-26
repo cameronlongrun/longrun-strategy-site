@@ -24,6 +24,7 @@ void main(){vec2 q=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);
  float L=lum(mix(ph(toA(q),lod),b,mix(.35,.8,crowd)));
  float v=mix(.20+pow(L,.72)*.74,.08+pow(L,.95)*.98,crowd);
  v*=mix(.40,1.,smoothstep(.04,.26,p.y+crowd));
+ v*=mix(.86,1.,crowd);
  vec4 t=texture(T,p);v*=1.-t.a;
  vec2 g=q/(1.5*dpr);v+=(vn(g)*.6+h1(floor(q/dpr))*.4-.5)*.17;
  vec3 c=vec3(v)*vec3(1.,.995,.98);

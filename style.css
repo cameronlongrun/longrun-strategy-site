@@ -28,6 +28,7 @@
 * { box-sizing: border-box; }
 
 html {
+  background: var(--ink); /* shows when a phone scrolls past either end */
   scroll-padding-top: var(--header-h);
   scrollbar-color: #6B6B6B var(--ink);
   -webkit-text-size-adjust: 100%;
@@ -39,8 +40,9 @@ body {
   font-size: 1.0625rem;
   line-height: 1.6;
   color: var(--ink);
-  background: var(--paper);
+  background: var(--ink);
 }
+main { background: var(--paper); }
 
 ::selection { background: var(--orange); color: var(--ink); }
 
