@@ -228,18 +228,19 @@ a { color: inherit; }
 
 /* The one thought that gets the whole colour */
 .saying { position: relative; isolation: isolate; overflow: hidden; background: var(--orange); }
-.bend { position: absolute; top: 0; right: 0; z-index: -1; width: 50%; height: 100%; overflow: visible; fill: none; stroke: #FFD9CC; stroke-width: 1.5; }
-.bend-track { stroke: #E4491B; }
-.saying-inner { padding-block: clamp(64px, 7.4vw, 112px); }
+/* Bands of colour laid one on another: low under the words, rising where there is room */
+.layers { position: absolute; right: 0; bottom: 0; z-index: -1; width: 100%; height: 100%; }
+.saying-inner { padding-block: clamp(60px, 7vw, 106px); }
 .saying blockquote, .saying p { max-width: 31em; margin-top: 30px; font-size: clamp(1.2rem, 1.65vw, 1.5rem); font-weight: 500; line-height: 1.42; }
 .saying blockquote {
+  margin-top: 0;
   font-size: clamp(2rem, 5.2vw, 5rem);
   font-weight: 800;
   font-style: italic;
   line-height: 1.02;
   letter-spacing: -.06em;
 }
-.saying p { max-width: 25em; font-size: clamp(1.15rem, 1.6vw, 1.45rem); font-weight: 500; line-height: 1.42; }
+.saying p { max-width: 25em; text-wrap: balance; font-size: clamp(1.15rem, 1.6vw, 1.45rem); font-weight: 500; line-height: 1.42; }
 
 /* Services */
 .services h2 { max-width: 15em; }
@@ -332,10 +333,9 @@ a { color: inherit; }
   .about-head { display: contents; }
   .turn { order: 3; flex: none; width: 74%; height: 150px; min-height: 0; margin-top: 24px; }
   .hero-copy { flex-direction: column; align-items: flex-start; }
-  .saying-inner { padding-bottom: 236px; }
+  .saying-inner { padding-bottom: 204px; }
   .saying blockquote, .saying p { width: auto; }
-  .bend { top: auto; bottom: 0; width: min(100%, 420px); height: 190px; }
-  .bend g { transform: translate(320px, 400px) rotate(-90deg) scale(.6) translate(-150px, -172px); }
+  .layers { width: 165%; height: 226px; }
 }
 
 @media (max-width: 860px) {
